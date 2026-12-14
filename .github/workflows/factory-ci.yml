@@ -42,7 +42,7 @@ jobs:
       - if: steps.detect.outputs.legacy == 'true'
         uses: microsoft/setup-msbuild@v2
       - if: steps.detect.outputs.legacy == 'true'
-        uses: NuGet/setup-nuget@v2
+        uses: NuGet/setup-nuget@v4
       - name: Build (.NET Framework)
         if: steps.detect.outputs.legacy == 'true'
         shell: pwsh
