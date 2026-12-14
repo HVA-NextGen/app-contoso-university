@@ -1,0 +1,63 @@
+# Factory-owned deploy workflow. The azure-deployer agent provides infra/deploy.sh;
+# this workflow signs in with OpenID Connect (no stored secrets) and runs it behind the
+# azure-demo environment, which requires a human approval.
+name: Deploy to Azure
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: check-deployable
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        name: Look for the deploy contract
+        env:
+          CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+        run: |
+          if [ ! -f infra/deploy.sh ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing to deploy yet: infra/deploy.sh does not exist (created by the Deploy station)." >> "$GITHUB_STEP_SUMMARY"
+          elif [ -z "$CLIENT_ID" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Azure sign-in is not configured: set the AZURE_* repository variables (setup-factory.sh --azure-subscription)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    name: deploy
+    needs: check
+    if: needs.check.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    environment: "azure-demo"
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Run the deploy contract
+        env:
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+          APP_NAME: ${{ github.event.repository.name }}
+        run: bash infra/deploy.sh

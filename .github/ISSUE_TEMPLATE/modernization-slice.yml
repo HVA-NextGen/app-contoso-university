@@ -1,0 +1,54 @@
+name: Modernization slice
+description: One small, shippable step of the modernization (factory backlog item)
+title: "NN Station: short description"
+labels: ["factory:slice"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A slice is one concern, delivered as one pull request, keeping `main` releasable.
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Factory agent
+      description: The custom agent that executes this slice when it is assigned to Copilot.
+      options:
+        - legacy-analyst
+        - modernization-planner
+        - modernization-implementer
+        - validation-critic
+        - azure-deployer
+        - upgrade
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+    validations:
+      required: true
+  - type: textarea
+    id: behaviors
+    attributes:
+      label: Behaviors to preserve
+      description: IDs from docs/modernization/01-discovery.md (BH-01, BH-02, …)
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence required
+      value: |
+        - Evidence file in docs/modernization/slices/
+        - Build and tests green
+  - type: input
+    id: reference
+    attributes:
+      label: Reference branch (fallback)
+      placeholder: reference/...

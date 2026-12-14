@@ -1,0 +1,31 @@
+name: Factory evidence
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  evidence-check:
+    name: evidence-check
+    if: github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the pull request description
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          missing=""
+          if ! printf '%s' "$BODY" | grep -qiE '(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+'; then
+            missing="${missing}\n- a link to the slice issue (Closes #<number>)"
+          fi
+          if ! printf '%s' "$BODY" | grep -qiE '^#{2,3} *evidence'; then
+            missing="${missing}\n- an '## Evidence' section (see the factory-evidence skill)"
+          fi
+          if [ -n "$missing" ]; then
+            printf '### Factory evidence: missing\n%b\n' "$missing" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "### Factory evidence: OK – issue link and evidence section found" >> "$GITHUB_STEP_SUMMARY"

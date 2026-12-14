@@ -1,0 +1,85 @@
+name: Factory CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    # This name is the required status check in the organization ruleset.
+    name: build-and-test
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect project style
+        id: detect
+        shell: pwsh
+        run: |
+          $legacy = $false
+          $projects = Get-ChildItem -Recurse -Filter *.csproj
+          foreach ($p in $projects) {
+            $c = Get-Content $p.FullName -Raw
+            if ($c -notmatch '<Project\s+Sdk=' -or $c -match '<TargetFrameworkVersion>v4') { $legacy = $true }
+          }
+          $sln = Get-ChildItem -Recurse -Include *.sln,*.slnx | Select-Object -First 1
+          "legacy=$($legacy.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "solution=$($sln.FullName)" >> $env:GITHUB_OUTPUT
+          $style = if ($legacy) { ".NET Framework (legacy) – MSBuild" } else { "SDK-style .NET – dotnet CLI" }
+          "### Project style: $style" >> $env:GITHUB_STEP_SUMMARY
+
+      # ---- legacy .NET Framework build ----
+      - if: steps.detect.outputs.legacy == 'true'
+        uses: microsoft/setup-msbuild@v2
+      - if: steps.detect.outputs.legacy == 'true'
+        uses: NuGet/setup-nuget@v2
+      - name: Build (.NET Framework)
+        if: steps.detect.outputs.legacy == 'true'
+        shell: pwsh
+        run: |
+          nuget restore "${{ steps.detect.outputs.solution }}"
+          msbuild "${{ steps.detect.outputs.solution }}" /p:Configuration=Release /m /v:minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $tests = Get-ChildItem -Recurse -Filter *Tests.dll -Path . | Where-Object { $_.FullName -match '\\bin\\Release\\' }
+          if ($tests) {
+            "Legacy test assemblies found: $($tests.Count) – run them with the safety-net slice's test runner." >> $env:GITHUB_STEP_SUMMARY
+          } else {
+            "No legacy test assemblies yet – the safety-net slice adds them." >> $env:GITHUB_STEP_SUMMARY
+          }
+
+      # ---- modern .NET build ----
+      - if: steps.detect.outputs.legacy != 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build and test (.NET)
+        if: steps.detect.outputs.legacy != 'true'
+        shell: pwsh
+        env:
+          SKIP_TESTS: ${{ vars.FACTORY_BASELINE_SKIP_TESTS }}
+        run: |
+          dotnet build "${{ steps.detect.outputs.solution }}" -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($env:SKIP_TESTS -eq 'true') {
+            "> **Baseline mode:** tests skipped (FACTORY_BASELINE_SKIP_TESTS=true)." >> $env:GITHUB_STEP_SUMMARY
+          } else {
+            dotnet test "${{ steps.detect.outputs.solution }}" -c Release --no-build --logger trx --results-directory TestResults
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: TestResults/**
+          if-no-files-found: ignore
