@@ -1,0 +1,35 @@
+{
+  "sourcePr": 17,
+  "sourceHead": "fdcbcf1c21a582440d564fc7fa2f2d5aae19d13c",
+  "baseHead": "8710da670e284624713209acad2e52700c1a6bf7",
+  "verdict": "FAIL",
+  "findings": [
+    {
+      "id": "V-01",
+      "severity": "high",
+      "area": "Verification / behavior coverage",
+      "evidence": [
+        "D:\\a\\app-contoso-university\\app-contoso-university\\docs\\modernization\\01-discovery.md:87,120-122",
+        "D:\\a\\app-contoso-university\\app-contoso-university\\ContosoUniversity.sln:5-6"
+      ],
+      "summary": "BH-01 through BH-20 are source-consistent characterization targets, not executed behavior checks. Independent VSTest discovery and execution found no tests; runtime behavior remains unverified.",
+      "recommendation": "Provide executed BH scenarios with the legacy runtime prerequisites or passing characterization coverage before a verified-behavior verdict. This is a verification gap under issue #21, not a missing test implementation requirement in discovery slice #2."
+    },
+    {
+      "id": "V-02",
+      "severity": "low",
+      "area": "Discovery / data-flow accuracy",
+      "evidence": [
+        "D:\\a\\app-contoso-university\\app-contoso-university\\docs\\modernization\\01-discovery.md:27",
+        "D:\\a\\app-contoso-university\\app-contoso-university\\Controllers\\HomeController.cs:16-26"
+      ],
+      "summary": "The system-context diagram labels enrollment statistics as reading and writing the database, but the About action only groups and reads students.",
+      "recommendation": "Separate the statistics read-only edge from the CRUD read/write edge in a follow-up documentation change."
+    }
+  ],
+  "build": {
+    "command": "nuget restore \"C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\pr17-validation\\source\\ContosoUniversity.sln\" -NonInteractive; & \"C:\\Program Files\\Microsoft Visual Studio\\18\\Enterprise\\MSBuild\\Current\\Bin\\MSBuild.exe\" \"C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\pr17-validation\\source\\ContosoUniversity.sln\" /p:Configuration=Release /nologo /verbosity:minimal",
+    "passed": true,
+    "summary": "Exact source export on Windows: restore exit 0, 45 packages installed; Release MSBuild exit 0, ContosoUniversity.dll produced. NU1903 reproduced the pre-existing high-severity Microsoft.Data.SqlClient 2.1.4 advisory GHSA-98g6-xh36-x2p7. Independent VSTest /ListTests and /Logger:Console attempts exited 0 with no tests available: 0 discovered, 0 executed, 0 passed, 0 failed. Build success does not resolve the FAIL verdict for unverified runtime behavior."
+  }
+}
