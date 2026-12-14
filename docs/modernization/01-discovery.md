@@ -24,7 +24,8 @@ flowchart LR
     U -->|view statistics| E
     U -->|upload images| C
     U -->|poll notifications| N
-    S & C & I & D & E -->|read and write| DB
+    S & C & I & D -->|read and write| DB
+    E -->|read| DB
     C -->|save, replace, delete| FS
     S & C & I & D -->|enqueue change notifications| Q
     Q -->|destructive receive| N
@@ -84,7 +85,7 @@ Evidence: routes and navigation (`App_Start/RouteConfig.cs:12-16`, `Views/Shared
 
 ## Behaviors to preserve
 
-These are source-derived characterization targets, not claims that automated tests currently exist.
+These are source-derived characterization targets; they have not been verified at runtime, and no automated tests currently exist.
 
 | ID | Observable input → expected outcome | Evidence |
 |---|---|---|
@@ -120,6 +121,8 @@ Observed on Windows on 2026-12-14, from the repository root:
 | Automated tests | No test command is specified in the legacy app profile and the solution lists one application project, not a test project (`ContosoUniversity.sln:5-6`); **0 tests run**, so behavior is not yet verified by automated tests. `SETUP_TESTING_GUIDE.md` describes manual setup. |
 
 Startup registers MVC and calls `DbInitializer.Initialize`, which invokes `EnsureCreated` and seeds when no students exist (`Global.asax.cs:14-34`, `Data/DbInitializer.cs:10-16`). The application was not run interactively; LocalDB, MSMQ, IIS Express and filesystem permissions therefore remain runtime prerequisites to verify (`README.md`, `NOTIFICATION_SYSTEM_README.md:43-56`, `TEACHING_MATERIAL_UPLOAD.md:41-64`).
+
+Independent [validation of source `fdcbcf1`](https://github.com/HVA-NextGen/app-contoso-university/pull/22) also passed restore and build but discovered and executed 0 tests; it reported **FAIL** because BH-01–BH-20 were not verified at runtime.
 
 ## Risks and unknowns
 
